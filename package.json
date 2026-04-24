@@ -1,0 +1,22 @@
+{
+  "name": "websocket",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "bun run --watch src/index.js",
+    "start": "bun run src/index.js",
+    "test": "bun test tests/buzzer.test.js --reporter=verbose",
+    "test:ai": "bun run tests/ai-test-generator.js",
+    "test:watch": "bun test tests/buzzer.test.js --watch"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "hono": "^4.12.14"
+  }
+}

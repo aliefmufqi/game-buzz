@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎮 Buzzer Game</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f0f1a;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    h1 { font-size: 2rem; margin-bottom: 1.5rem; text-align: center; }
+
+    /* ── Login panel ── */
+    #login-panel {
+      background: #1a1a2e;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 400px;
+    }
+
+    #login-panel h2 { margin-bottom: 1rem; text-align: center; }
+
+    .field { margin-bottom: 1rem; }
+    .field label { display: block; margin-bottom: 4px; font-size: .85rem; color: #aaa; }
+
+    input[type="text"] {
+      width: 100%;
+      padding: .6rem .8rem;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #111;
+      color: #fff;
+      font-size: 1rem;
+    }
+
+    .role-select { display: flex; gap: .5rem; }
+    .role-btn {
+      flex: 1; padding: .6rem; border-radius: 8px;
+      border: 2px solid #444; background: transparent;
+      color: #aaa; font-size: .95rem; cursor: pointer;
+      transition: all .2s;
+    }
+    .role-btn.active-host   { border-color: #f5a623; background: #f5a62322; color: #f5a623; }
+    .role-btn.active-player { border-color: #4a90e2; background: #4a90e222; color: #4a90e2; }
+
+    /* ── Game panel ── */
+    #game-panel { display: none; width: 100%; max-width: 520px; }
+
+    .badge {
+      display: inline-block;
+      padding: .2rem .7rem;
+      border-radius: 20px;
+      font-size: .8rem;
+      font-weight: bold;
+      margin-left: .5rem;
+    }
+    .badge-host   { background: #f5a62333; color: #f5a623; border: 1px solid #f5a623; }
+    .badge-player { background: #4a90e233; color: #4a90e2; border: 1px solid #4a90e2; }
+
+    .status-bar {
+      text-align: center;
+      background: #1a1a2e;
+      border-radius: 10px;
+      padding: .7rem;
+      margin-bottom: 1.2rem;
+      font-size: .9rem;
+      color: #aaa;
+    }
+
+    /* ── Buzz button ── */
+    #buzz-btn {
+      display: block;
+      width: 220px; height: 220px;
+      border-radius: 50%;
+      margin: 0 auto 1.5rem;
+      font-size: 2.5rem; font-weight: bold;
+      border: none; cursor: pointer;
+      background: radial-gradient(circle at 40% 35%, #ff6b6b, #c0392b);
+      color: #fff;
+      box-shadow: 0 0 30px #c0392b66;
+      transition: transform .1s, box-shadow .1s;
+      user-select: none;
+    }
+    #buzz-btn:active  { transform: scale(.93); box-shadow: 0 0 10px #c0392b44; }
+    #buzz-btn:disabled { background: #333; box-shadow: none; cursor: not-allowed; color: #666; }
+
+    /* ── Host controls ── */
+    #host-controls {
+      display: none;
+      gap: .8rem;
+      margin-bottom: 1.5rem;
+      justify-content: center;
+    }
+
+    .ctrl-btn {
+      padding: .7rem 1.6rem;
+      border-radius: 8px;
+      border: none;
+      font-size: 1rem;
+      cursor: pointer;
+      font-weight: 600;
+      transition: opacity .2s;
+    }
+    .ctrl-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-start { background: #27ae60; color: #fff; }
+    .btn-reset { background: #e67e22; color: #fff; }
+
+    /* ── Result ── */
+    #result {
+      text-align: center;
+      font-size: 1.6rem;
+      font-weight: bold;
+      min-height: 2.5rem;
+      margin-bottom: 1.2rem;
+    }
+
+    /* ── Log ── */
+    #log {
+      background: #111;
+      border: 1px solid #222;
+      border-radius: 8px;
+      padding: .8rem;
+      max-height: 180px;
+      overflow-y: auto;
+      font-size: .82rem;
+      color: #888;
+    }
+    #log p { padding: 2px 0; border-bottom: 1px solid #1a1a1a; }
+
+    /* ── Join btn ── */
+    .join-btn {
+      width: 100%;
+      padding: .75rem;
+      border-radius: 8px;
+      border: none;
+      font-size: 1rem;
+      font-weight: bold;
+      background: #4a90e2;
+      color: #fff;
+      cursor: pointer;
+      margin-top: .5rem;
+      transition: opacity .2s;
+    }
+    .join-btn:hover { opacity: .88; }
+
+    /* ── WS status dot ── */
+    #ws-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #888; margin-right: 5px; }
+    #ws-dot.connected    { background: #27ae60; }
+    #ws-dot.disconnected { background: #e74c3c; }
+  </style>
+</head>
+<body>
+
+<h1>🎮 Buzzer Game</h1>
+
+<!-- ── Login ── -->
+<div id="login-panel">
+  <h2>Masuk ke Permainan</h2>
+
+  <div class="field">
+    <label>Username</label>
+    <input id="username" type="text" placeholder="Nama kamu..." />
+  </div>
+
+  <div class="field">
+    <label>Role</label>
+    <div class="role-select">
+      <button class="role-btn active-player" id="btn-role-player" onclick="selectRole('player')">🎮 Player</button>
+      <button class="role-btn"               id="btn-role-host"   onclick="selectRole('host')">👑 Host</button>
+    </div>
+  </div>
+
+  <button class="join-btn" onclick="join()">Bergabung</button>
+</div>
+
+<!-- ── Game ── -->
+<div id="game-panel">
+  <div class="status-bar">
+    <span id="ws-dot" class="disconnected"></span>
+    <span id="my-name">-</span>
+    <span id="my-badge" class="badge badge-player">Player</span>
+    &nbsp;|&nbsp;
+    <span id="session-status">Menunggu host…</span>
+  </div>
+
+  <!-- Host controls -->
+  <div id="host-controls" style="display:flex">
+    <button class="ctrl-btn btn-start" id="btn-start" onclick="startSession()">▶ Mulai Sesi</button>
+    <button class="ctrl-btn btn-reset" id="btn-reset" onclick="resetSession()" disabled>↺ Reset</button>
+  </div>
+
+  <!-- Player buzz -->
+  <button id="buzz-btn" onclick="buzz()" disabled>BUZZ!</button>
+
+  <div id="result"></div>
+
+  <div id="log"><p>— Log aktivitas —</p></div>
+</div>
+
+<script>
+  let ws;
+  let myRole = 'player';
+  let sessionOpen = false;
+
+  // ── Role selector ────────────────────────────────────────────────────────────
+  function selectRole(role) {
+    myRole = role;
+    document.getElementById('btn-role-player').className =
+      'role-btn' + (role === 'player' ? ' active-player' : '');
+    document.getElementById('btn-role-host').className =
+      'role-btn' + (role === 'host' ? ' active-host' : '');
+  }
+
+  // ── Connect & Join ───────────────────────────────────────────────────────────
+  function join() {
+    const username = document.getElementById('username').value.trim();
+    if (!username) { alert('Masukkan username dulu!'); return; }
+
+    ws = new WebSocket(`ws://${location.hostname}:3000/ws`);
+
+    ws.onopen = () => {
+      setDot(true);
+      ws.send(JSON.stringify({ type: 'JOIN', username, role: myRole }));
+    };
+
+    ws.onclose = () => {
+      setDot(false);
+      log('⚠️ Koneksi terputus.');
+    };
+
+    ws.onerror = () => {
+      setDot(false);
+      log('❌ Gagal terhubung ke server.');
+    };
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+
+      if (data.type === 'JOIN_OK') {
+        document.getElementById('login-panel').style.display = 'none';
+        document.getElementById('game-panel').style.display  = 'block';
+        document.getElementById('my-name').textContent = data.username;
+
+        const badge = document.getElementById('my-badge');
+        if (data.role === 'host') {
+          badge.textContent  = '👑 Host';
+          badge.className    = 'badge badge-host';
+          document.getElementById('host-controls').style.display = 'flex';
+          document.getElementById('buzz-btn').style.display      = 'none';
+        } else {
+          badge.textContent = '🎮 Player';
+          badge.className   = 'badge badge-player';
+        }
+      }
+
+      if (data.type === 'INFO') {
+        log('ℹ️ ' + data.message);
+      }
+
+      if (data.type === 'SESSION_STARTED') {
+        sessionOpen = true;
+        document.getElementById('session-status').textContent = '🟢 Sesi berjalan';
+        document.getElementById('result').textContent = '';
+        document.getElementById('buzz-btn').disabled = (myRole === 'host');
+        if (myRole === 'host') {
+          document.getElementById('btn-start').disabled = true;
+          document.getElementById('btn-reset').disabled = false;
+        }
+        log('🚀 ' + data.message);
+      }
+
+      if (data.type === 'SESSION_RESET') {
+        sessionOpen = false;
+        document.getElementById('session-status').textContent = '⚪ Menunggu host…';
+        document.getElementById('result').textContent = '';
+        document.getElementById('buzz-btn').disabled  = true;
+        if (myRole === 'host') {
+          document.getElementById('btn-start').disabled = false;
+          document.getElementById('btn-reset').disabled = true;
+        }
+        log('🔄 ' + data.message);
+      }
+
+      if (data.type === 'WINNER_ANNOUNCED') {
+        sessionOpen = false;
+        document.getElementById('session-status').textContent = '🔴 Sesi selesai';
+        document.getElementById('result').textContent = '🏆 Pemenang: ' + data.winner;
+        document.getElementById('buzz-btn').disabled  = true;
+        if (myRole === 'host') {
+          document.getElementById('btn-start').disabled = true;
+          document.getElementById('btn-reset').disabled = false;
+        }
+        log('🏆 Pemenang: ' + data.winner);
+      }
+
+      if (data.type === 'ERROR') {
+        log('⛔ ' + data.message);
+      }
+    };
+  }
+
+  // ── Actions ──────────────────────────────────────────────────────────────────
+  function startSession() {
+    ws.send(JSON.stringify({ type: 'START_SESSION' }));
+  }
+
+  function resetSession() {
+    ws.send(JSON.stringify({ type: 'RESET_SESSION' }));
+  }
+
+  function buzz() {
+    ws.send(JSON.stringify({ type: 'BUZZ' }));
+  }
+
+  // ── Helpers ──────────────────────────────────────────────────────────────────
+  function setDot(connected) {
+    const dot = document.getElementById('ws-dot');
+    dot.className = connected ? 'connected' : 'disconnected';
+  }
+
+  function log(msg) {
+    const el  = document.getElementById('log');
+    const p   = document.createElement('p');
+    const now = new Date().toLocaleTimeString('id-ID');
+    p.textContent = `[${now}] ${msg}`;
+    el.prepend(p);
+  }
+</script>
+
+</body>
+</html>
